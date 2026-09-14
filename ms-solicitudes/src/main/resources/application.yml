@@ -1,0 +1,21 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: ms-solicitudes
+
+  datasource:
+    url: jdbc:postgresql://localhost:5434/mesatech_solicitudes
+    username: mesatech
+    password: mesatech
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    open-in-view: false
+    properties:
+      hibernate:
+        "[format_sql]": true

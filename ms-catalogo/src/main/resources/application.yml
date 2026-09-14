@@ -1,0 +1,21 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: ms-catalogo
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/mesatech_catalogo
+    username: mesatech
+    password: mesatech
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    open-in-view: false
+    properties:
+      hibernate:
+        "[format_sql]": true

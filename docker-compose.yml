@@ -1,0 +1,28 @@
+services:
+  postgres-catalogo:
+    image: postgres:16
+    container_name: mesatech-postgres-catalogo
+    environment:
+      POSTGRES_USER: mesatech
+      POSTGRES_PASSWORD: mesatech
+      POSTGRES_DB: mesatech_catalogo
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata_catalogo:/var/lib/postgresql/data
+
+  postgres-solicitudes:
+    image: postgres:16
+    container_name: mesatech-postgres-solicitudes
+    environment:
+      POSTGRES_USER: mesatech
+      POSTGRES_PASSWORD: mesatech
+      POSTGRES_DB: mesatech_solicitudes
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata_solicitudes:/var/lib/postgresql/data
+
+volumes:
+  pgdata_catalogo:
+  pgdata_solicitudes:
