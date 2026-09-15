@@ -6,9 +6,9 @@ spring:
     name: ms-solicitudes
 
   datasource:
-    url: jdbc:postgresql://localhost:5434/mesatech_solicitudes
-    username: mesatech
-    password: mesatech
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/mesatech_catalogo}
+    username: ${DB_USER:mesatech}
+    password: ${DB_PASSWORD:mesatech}
     driver-class-name: org.postgresql.Driver
 
   jpa:
