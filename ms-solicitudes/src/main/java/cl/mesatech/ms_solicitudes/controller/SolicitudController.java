@@ -45,4 +45,10 @@ public class SolicitudController {
     public List<HistorialEstado> historial(@PathVariable Long id) {
         return solicitudService.obtenerHistorial(id);
     }
+
+    // API V2
+    @GetMapping("/{id}")
+    public Solicitud obtenerPorId(@PathVariable Long id) {
+        return solicitudService.obtenerPorId(id);
+    }
 }

@@ -87,4 +87,11 @@ public class SolicitudService {
             throw new IllegalStateException("[SolicitudService.validarTransicion] Transición inválida.");
         }
     }
+
+    // API V2
+    public Solicitud obtenerPorId(Long id) {
+        return solicitudRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "[SolicitudService.obtenerPorId] Solicitud no encontrada: " + id));
+    }   
 }

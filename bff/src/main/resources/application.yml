@@ -11,3 +11,9 @@ spring:
         jwt:
           issuer-uri: ${ENTRA_ISSUER_URI}
           audiences: ${ENTRA_AUDIENCE}
+
+mesatech:
+  ms-catalogo:
+    url: ${MS_CATALOGO_URL:http://localhost:8082}
+  ms-solicitudes:
+    url: ${MS_SOLICITUDES_URL:http://localhost:8081}
