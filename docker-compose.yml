@@ -1,4 +1,6 @@
 services:
+
+  # ---------------- Bases de datos ----------------
   postgres-catalogo:
     image: postgres:16
     container_name: mesatech-postgres-catalogo
@@ -6,10 +8,15 @@ services:
       POSTGRES_USER: mesatech
       POSTGRES_PASSWORD: mesatech
       POSTGRES_DB: mesatech_catalogo
-    ports:
-      - "5433:5432"
     volumes:
       - pgdata_catalogo:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mesatech -d mesatech_catalogo"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - mesatech-net
 
   postgres-solicitudes:
     image: postgres:16
@@ -18,11 +25,65 @@ services:
       POSTGRES_USER: mesatech
       POSTGRES_PASSWORD: mesatech
       POSTGRES_DB: mesatech_solicitudes
-    ports:
-      - "5434:5432"
     volumes:
       - pgdata_solicitudes:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mesatech -d mesatech_solicitudes"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - mesatech-net
+
+  # ---------------- Microservicios ----------------
+  ms-catalogo:
+    build: ./ms-catalogo
+    container_name: mesatech-catalogo
+    environment:
+      DB_URL: jdbc:postgresql://postgres-catalogo:5432/mesatech_catalogo
+      DB_USER: mesatech
+      DB_PASSWORD: mesatech
+    depends_on:
+      postgres-catalogo:
+        condition: service_healthy
+    networks:
+      - mesatech-net
+
+  ms-solicitudes:
+    build: ./ms-solicitudes
+    container_name: mesatech-solicitudes
+    environment:
+      # OJO: corrige el bug del default de Julio (apuntaba a mesatech_catalogo)
+      DB_URL: jdbc:postgresql://postgres-solicitudes:5432/mesatech_solicitudes
+      DB_USER: mesatech
+      DB_PASSWORD: mesatech
+    depends_on:
+      postgres-solicitudes:
+        condition: service_healthy
+    networks:
+      - mesatech-net
+
+  # ---------------- BFF (único expuesto) ----------------
+  bff:
+    build: ./bff
+    container_name: mesatech-bff
+    ports:
+      - "8080:8080"
+    environment:
+      ENTRA_ISSUER_URI: ${ENTRA_ISSUER_URI}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE}
+      MS_CATALOGO_URL: http://ms-catalogo:8082
+      MS_SOLICITUDES_URL: http://ms-solicitudes:8081
+    depends_on:
+      - ms-catalogo
+      - ms-solicitudes
+    networks:
+      - mesatech-net
 
 volumes:
   pgdata_catalogo:
   pgdata_solicitudes:
+
+networks:
+  mesatech-net:
+    driver: bridge
