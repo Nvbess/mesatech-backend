@@ -4,10 +4,12 @@ import cl.mesatech.bff.dto.CambioEstadoRequest;
 import cl.mesatech.bff.dto.SolicitudRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -39,15 +41,14 @@ public class SolicitudBffService {
     }
 
     public Map<String, Object> crear(SolicitudRequest request, Jwt jwt) {
-        Map<String, Object> body = Map.of(
-                "titulo", request.titulo(),
-                "descripcion", request.descripcion(),
-                "categoriaId", request.categoriaId(),
-                "prioridadId", request.prioridadId(),
-                "usuarioSolicitante", jwt.getClaimAsString("preferred_username"),
-                "usuarioSolicitanteOid", jwt.getClaimAsString("oid"),
-                "usuarioSolicitanteNombre", jwt.getClaimAsString("name")
-        );
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("titulo", request.titulo());
+        body.put("descripcion", request.descripcion());
+        body.put("categoriaId", request.categoriaId());
+        body.put("prioridadId", request.prioridadId());
+        body.put("usuarioSolicitante", jwt.getClaimAsString("preferred_username"));
+        body.put("usuarioSolicitanteOid", jwt.getClaimAsString("oid"));
+        body.put("usuarioSolicitanteNombre", jwt.getClaimAsString("name"));
 
         return solicitudesClient.post()
                 .uri("/api/solicitudes")
@@ -72,11 +73,13 @@ public class SolicitudBffService {
     }
 
     // API V2
-    public Map<String, Object> obtenerDetalleConHistorial(Long id) {
+    public Map<String, Object> obtenerDetalleConHistorial(Long id, Jwt jwt) {
         Map<String, Object> solicitud = solicitudesClient.get()
                 .uri("/api/solicitudes/{id}", id)
                 .retrieve()
                 .body(UN_MAP);
+
+        verificarPropietario(solicitud, jwt);
 
         List<Map<String, Object>> historial = solicitudesClient.get()
                 .uri("/api/solicitudes/{id}/historial", id)
@@ -87,5 +90,19 @@ public class SolicitudBffService {
                 "solicitud", solicitud,
                 "historial", historial
         );
+    }
+
+    private void verificarPropietario(Map<String, Object> solicitud, Jwt jwt) {
+        List<String> roles = jwt.getClaimAsStringList("roles");
+        boolean esOperadorOAdmin = roles != null && (roles.contains("OPERADOR") || roles.contains("ADMINISTRADOR"));
+        if (esOperadorOAdmin) {
+            return;
+        }
+
+        String oidSolicitante = String.valueOf(solicitud.get("usuarioSolicitanteOid"));
+        String oidUsuarioActual = jwt.getClaimAsString("oid");
+        if (!oidSolicitante.equals(oidUsuarioActual)) {
+            throw new AccessDeniedException("No tienes permiso para ver esta solicitud.");
+        }
     }
 }

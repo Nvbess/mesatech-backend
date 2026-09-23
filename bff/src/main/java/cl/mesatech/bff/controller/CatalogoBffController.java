@@ -3,6 +3,7 @@ package cl.mesatech.bff.controller;
 import cl.mesatech.bff.dto.CategoriaRequest;
 import cl.mesatech.bff.dto.PrioridadRequest;
 import cl.mesatech.bff.service.CatalogoBffService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -25,12 +26,12 @@ public class CatalogoBffController {
 
     @PostMapping("/categorias")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> crearCategoria(@RequestBody CategoriaRequest request) {
+    public Map<String, Object> crearCategoria(@Valid @RequestBody CategoriaRequest request) {
         return service.crearCategoria(request);
     }
 
     @PutMapping("/categorias/{id}")
-    public Map<String, Object> actualizarCategoria(@PathVariable Long id, @RequestBody CategoriaRequest request) {
+    public Map<String, Object> actualizarCategoria(@PathVariable Long id, @Valid @RequestBody CategoriaRequest request) {
         return service.actualizarCategoria(id, request);
     }
 
@@ -47,12 +48,12 @@ public class CatalogoBffController {
 
     @PostMapping("/prioridades")
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> crearPrioridad(@RequestBody PrioridadRequest request) {
+    public Map<String, Object> crearPrioridad(@Valid @RequestBody PrioridadRequest request) {
         return service.crearPrioridad(request);
     }
 
     @PutMapping("/prioridades/{id}")
-    public Map<String, Object> actualizarPrioridad(@PathVariable Long id, @RequestBody PrioridadRequest request) {
+    public Map<String, Object> actualizarPrioridad(@PathVariable Long id, @Valid @RequestBody PrioridadRequest request) {
         return service.actualizarPrioridad(id, request);
     }
 

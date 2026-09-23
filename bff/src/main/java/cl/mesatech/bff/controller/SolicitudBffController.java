@@ -3,6 +3,7 @@ package cl.mesatech.bff.controller;
 import cl.mesatech.bff.dto.CambioEstadoRequest;
 import cl.mesatech.bff.dto.SolicitudRequest;
 import cl.mesatech.bff.service.SolicitudBffService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,12 +32,12 @@ public class SolicitudBffController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> crear(@RequestBody SolicitudRequest request, @AuthenticationPrincipal Jwt jwt) {
+    public Map<String, Object> crear(@Valid @RequestBody SolicitudRequest request, @AuthenticationPrincipal Jwt jwt) {
         return service.crear(request, jwt);
     }
 
     @PatchMapping("/{id}/estado")
-    public Map<String, Object> cambiarEstado(@PathVariable Long id, @RequestBody CambioEstadoRequest request) {
+    public Map<String, Object> cambiarEstado(@PathVariable Long id, @Valid @RequestBody CambioEstadoRequest request) {
         return service.cambiarEstado(id, request);
     }
 

@@ -1,3 +1,16 @@
 package cl.mesatech.bff.dto;
 
-public record PrioridadRequest(String nombre, Integer nivel, boolean activo) {}
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+public record PrioridadRequest(
+        @NotBlank(message = "nombre es obligatorio") String nombre,
+        @NotNull(message = "nivel es obligatorio") Integer nivel,
+        Boolean activo
+) {
+    public PrioridadRequest {
+        if (activo == null) {
+            activo = true;
+        }
+    }
+}

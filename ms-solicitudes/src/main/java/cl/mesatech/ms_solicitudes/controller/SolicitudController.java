@@ -37,7 +37,18 @@ public class SolicitudController {
 
     @PatchMapping("/{id}/estado")
     public Solicitud cambiarEstado(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        EstadoSolicitud nuevoEstado = EstadoSolicitud.valueOf(body.get("estado"));
+        String estado = body.get("estado");
+        if (estado == null || estado.isBlank()) {
+            throw new IllegalStateException("[SolicitudController.cambiarEstado] El campo 'estado' es obligatorio.");
+        }
+
+        EstadoSolicitud nuevoEstado;
+        try {
+            nuevoEstado = EstadoSolicitud.valueOf(estado);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalStateException("[SolicitudController.cambiarEstado] Estado inválido: " + estado);
+        }
+
         return solicitudService.cambiarEstado(id, nuevoEstado);
     }
 
