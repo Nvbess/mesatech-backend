@@ -5,13 +5,13 @@ services:
     image: postgres:16
     container_name: mesatech-postgres-catalogo
     environment:
-      POSTGRES_USER: mesatech
-      POSTGRES_PASSWORD: mesatech
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: mesatech_catalogo
     volumes:
       - pgdata_catalogo:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mesatech -d mesatech_catalogo"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d mesatech_catalogo"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -22,13 +22,13 @@ services:
     image: postgres:16
     container_name: mesatech-postgres-solicitudes
     environment:
-      POSTGRES_USER: mesatech
-      POSTGRES_PASSWORD: mesatech
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: mesatech_solicitudes
     volumes:
       - pgdata_solicitudes:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mesatech -d mesatech_solicitudes"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d mesatech_solicitudes"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -41,8 +41,8 @@ services:
     container_name: mesatech-catalogo
     environment:
       DB_URL: jdbc:postgresql://postgres-catalogo:5432/mesatech_catalogo
-      DB_USER: mesatech
-      DB_PASSWORD: mesatech
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
     depends_on:
       postgres-catalogo:
         condition: service_healthy
@@ -53,10 +53,9 @@ services:
     build: ./ms-solicitudes
     container_name: mesatech-solicitudes
     environment:
-      # OJO: corrige el bug del default de Julio (apuntaba a mesatech_catalogo)
       DB_URL: jdbc:postgresql://postgres-solicitudes:5432/mesatech_solicitudes
-      DB_USER: mesatech
-      DB_PASSWORD: mesatech
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
     depends_on:
       postgres-solicitudes:
         condition: service_healthy

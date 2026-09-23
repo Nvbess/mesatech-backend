@@ -2,9 +2,11 @@ package cl.mesatech.bff.service;
 
 import cl.mesatech.bff.dto.CambioEstadoRequest;
 import cl.mesatech.bff.dto.SolicitudRequest;
+import cl.mesatech.bff.exception.CodigosError;
+import cl.mesatech.bff.exception.MesaTechException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.security.access.AccessDeniedException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -65,31 +67,36 @@ public class SolicitudBffService {
                 .body(UN_MAP);
     }
 
-    public List<Map<String, Object>> historial(Long id) {
-        return solicitudesClient.get()
-                .uri("/api/solicitudes/{id}/historial", id)
-                .retrieve()
-                .body(LISTA_MAPS);
+    public List<Map<String, Object>> historial(Long id, Jwt jwt) {
+        Map<String, Object> solicitud = obtenerSolicitud(id);
+        verificarPropietario(solicitud, jwt);
+
+        return obtenerHistorial(id);
     }
 
     // API V2
     public Map<String, Object> obtenerDetalleConHistorial(Long id, Jwt jwt) {
-        Map<String, Object> solicitud = solicitudesClient.get()
-                .uri("/api/solicitudes/{id}", id)
-                .retrieve()
-                .body(UN_MAP);
-
+        Map<String, Object> solicitud = obtenerSolicitud(id);
         verificarPropietario(solicitud, jwt);
-
-        List<Map<String, Object>> historial = solicitudesClient.get()
-                .uri("/api/solicitudes/{id}/historial", id)
-                .retrieve()
-                .body(LISTA_MAPS);
 
         return Map.of(
                 "solicitud", solicitud,
-                "historial", historial
+                "historial", obtenerHistorial(id)
         );
+    }
+
+    private Map<String, Object> obtenerSolicitud(Long id) {
+        return solicitudesClient.get()
+                .uri("/api/solicitudes/{id}", id)
+                .retrieve()
+                .body(UN_MAP);
+    }
+
+    private List<Map<String, Object>> obtenerHistorial(Long id) {
+        return solicitudesClient.get()
+                .uri("/api/solicitudes/{id}/historial", id)
+                .retrieve()
+                .body(LISTA_MAPS);
     }
 
     private void verificarPropietario(Map<String, Object> solicitud, Jwt jwt) {
@@ -102,7 +109,8 @@ public class SolicitudBffService {
         String oidSolicitante = String.valueOf(solicitud.get("usuarioSolicitanteOid"));
         String oidUsuarioActual = jwt.getClaimAsString("oid");
         if (!oidSolicitante.equals(oidUsuarioActual)) {
-            throw new AccessDeniedException("No tienes permiso para ver esta solicitud.");
+            throw new MesaTechException(HttpStatus.FORBIDDEN, CodigosError.SOLICITUDAJENA,
+                    "Solicitud " + solicitud.get("id") + " no pertenece a " + oidUsuarioActual);
         }
     }
 }

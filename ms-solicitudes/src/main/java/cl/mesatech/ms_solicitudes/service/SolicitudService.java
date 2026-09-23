@@ -3,7 +3,11 @@ package cl.mesatech.ms_solicitudes.service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+
+import cl.mesatech.ms_solicitudes.exception.CodigosError;
+import cl.mesatech.ms_solicitudes.exception.MesaTechException;
 
 import cl.mesatech.ms_solicitudes.model.EstadoSolicitud;
 import cl.mesatech.ms_solicitudes.model.HistorialEstado;
@@ -45,7 +49,7 @@ public class SolicitudService {
     }
 
     public Solicitud cambiarEstado(Long id, EstadoSolicitud nuevoEstado) {
-        Solicitud solicitud = solicitudRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("[SolicitudService.cambiarEstado] Solicitud no encontrada: " + id));
+        Solicitud solicitud = obtenerPorId(id);
 
         EstadoSolicitud estadoActual = solicitud.getEstado();
         validarTransicion(estadoActual, nuevoEstado);
@@ -68,30 +72,45 @@ public class SolicitudService {
     }
 
     private void validarTransicion(EstadoSolicitud actual, EstadoSolicitud nuevo) {
-        if (actual == EstadoSolicitud.CERRADA || actual == EstadoSolicitud.CANCELADA) {
-            throw new IllegalStateException("[SolicitudService.validarTransicion] No se puede cambiar el estado.");
+        if (actual == EstadoSolicitud.CERRADA) {
+            rechazar(CodigosError.SOLICITUDCERRADA, actual, nuevo);
         }
-
+        if (actual == EstadoSolicitud.CANCELADA) {
+            rechazar(CodigosError.SOLICITUDCANCELADA, actual, nuevo);
+        }
+        if (actual == nuevo) {
+            rechazar(CodigosError.MISMOESTADO, actual, nuevo);
+        }
         if (nuevo == EstadoSolicitud.CANCELADA) {
             return;
         }
-
         if (nuevo == EstadoSolicitud.RESUELTA && actual != EstadoSolicitud.EN_PROCESO) {
-            throw new IllegalStateException("[SolicitudService.validarTransicion] No se puede pasar a RESUELTA.");
+            rechazar(CodigosError.RESOLVERSINPROCESO, actual, nuevo);
+        }
+        if (nuevo == EstadoSolicitud.CERRADA && actual != EstadoSolicitud.RESUELTA) {
+            rechazar(CodigosError.CERRARSINRESOLVER, actual, nuevo);
         }
 
         int idxActual = FLUJO_NORMAL.indexOf(actual);
         int idxNuevo = FLUJO_NORMAL.indexOf(nuevo);
 
-        if (idxNuevo != idxActual + 1) {
-            throw new IllegalStateException("[SolicitudService.validarTransicion] Transición inválida.");
+        if (idxNuevo < idxActual) {
+            rechazar(CodigosError.RETROCESOESTADO, actual, nuevo);
         }
+        if (idxNuevo > idxActual + 1) {
+            rechazar(CodigosError.SALTOESTADO, actual, nuevo);
+        }
+    }
+
+    private void rechazar(String codigoError, EstadoSolicitud actual, EstadoSolicitud nuevo) {
+        throw new MesaTechException(HttpStatus.BAD_REQUEST, codigoError,
+                "[SolicitudService.validarTransicion] " + actual + " -> " + nuevo);
     }
 
     // API V2
     public Solicitud obtenerPorId(Long id) {
         return solicitudRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new MesaTechException(HttpStatus.NOT_FOUND, CodigosError.SOLICITUDNOENCONTRADA,
                         "[SolicitudService.obtenerPorId] Solicitud no encontrada: " + id));
     }   
 }

@@ -8,7 +8,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/mesatech_catalogo}
     username: ${DB_USER:mesatech}
-    password: ${DB_PASSWORD:mesatech}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:

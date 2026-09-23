@@ -13,10 +13,8 @@ Backend del caso de negocio MesaTech Cloud (DSY1107 - EP1). Arquitectura de micr
 | Autorización por rol (Cliente/Operador/Administrador) | ✅ Completo y probado | - |
 | Versionamiento v1 / v2 | ✅ Completo | - |
 | Validación de entrada (Bean Validation + manejo global de errores) | ✅ Completo en BFF, MS-Catalogo y MS-Solicitudes | - |
-| Documentación interactiva (Swagger / OpenAPI) | ✅ Completo en el BFF (`/swagger-ui/index.html`) | - |
-| AWS API Gateway | ⏳ Pendiente | - |
-| Despliegue en EC2 | ⏳ Pendiente | - |
-| Persistencia en RDS | ⏳ Pendiente (Postgres local por ahora) | - |
+| AWS API Gateway | ✅ Completo | - |
+| Despliegue en EC2 | ✅ Completo | - |
 
 ## Requisitos
 
@@ -37,20 +35,33 @@ mesatech-backend/
 └── bff/                     # Backend for Frontend (seguridad + orquestación)
 ```
 
-## Levantar las bases de datos
+## Variables de entorno (.env)
+
+Las credenciales no están en el código ni en el `docker-compose.yml`: se leen desde un archivo `.env` ubicado junto al `docker-compose.yml` **solo en la EC2** (está en `.gitignore`). Se versiona únicamente la plantilla `.env.example`.
 
 ```bash
-docker compose up -d
+cp .env.example .env
+nano .env          # completar DB_PASSWORD, ENTRA_ISSUER_URI y ENTRA_AUDIENCE
+chmod 600 .env     # solo el dueño puede leerlo
+docker compose up -d --build
 ```
 
-Esto levanta dos contenedores Postgres independientes:
+| Variable | Usada por | Descripción |
+|---|---|---|
+| `DB_USER` / `DB_PASSWORD` | Postgres y microservicios | Credenciales de ambas bases de datos |
+| `ENTRA_ISSUER_URI` | BFF | `https://login.microsoftonline.com/<tenant-id>/v2.0` |
+| `ENTRA_AUDIENCE` | BFF | Client ID de la API en Entra ID (debe coincidir con el `aud` del token y con el JWT Authorizer) |
 
-| Contenedor | Base de datos | Puerto host | Usuario / Password |
-|---|---|---|---|
-| mesatech-postgres-catalogo | mesatech_catalogo | 5433 | mesatech / mesatech |
-| mesatech-postgres-solicitudes | mesatech_solicitudes | 5434 | mesatech / mesatech |
+> Si la base de datos ya se creó con otra contraseña, el volumen la conserva aunque cambie `.env`. Cambiarla con `ALTER USER` dentro del contenedor, o recrear los volúmenes con `docker compose down -v` (borra los datos).
 
-En AWS RDS, ambas bases de datos vivirán en la **misma instancia**, solo cambia el nombre lógico de la base - no se requiere una instancia RDS por microservicio.
+## Persistencia
+
+`docker compose up -d` levanta dos contenedores PostgreSQL 16 independientes (*database per service*), cada uno con su volumen (`pgdata_catalogo`, `pgdata_solicitudes`) para que los datos sobrevivan a reinicios. No exponen puertos hacia fuera de la EC2: solo los microservicios acceden a ellos por la red interna `mesatech-net`.
+
+| Contenedor | Base de datos | Usada por |
+|---|---|---|
+| mesatech-postgres-catalogo | mesatech_catalogo | ms-catalogo |
+| mesatech-postgres-solicitudes | mesatech_solicitudes | ms-solicitudes |
 
 ## Levantar los microservicios y el BFF
 
@@ -103,6 +114,18 @@ CREADA → ASIGNADA → EN_PROCESO → RESUELTA → CERRADA
 - `CERRADA` y `CANCELADA` son estados terminales: no admiten más cambios.
 - No se puede pasar a `RESUELTA` sin haber estado antes en `EN_PROCESO`.
 
+Cada violación del flujo responde `400` con un código específico (se evalúan en este orden):
+
+| Caso | Ejemplo | Código |
+|---|---|---|
+| Solicitud cerrada | `CERRADA → *` | `ERR-104` |
+| Solicitud cancelada | `CANCELADA → *` | `ERR-107` |
+| Mismo estado | `ASIGNADA → ASIGNADA` | `ERR-109` |
+| Resolver sin estar en proceso | `ASIGNADA → RESUELTA` | `ERR-103` |
+| Cerrar sin estar resuelta | `EN_PROCESO → CERRADA` | `ERR-110` |
+| Retroceder en el flujo | `EN_PROCESO → ASIGNADA` | `ERR-108` |
+| Saltar más de un paso | `CREADA → EN_PROCESO` | `ERR-105` |
+
 > Los microservicios **no validan JWT**. Confían en que solo el BFF los llama (aislamiento de red al desplegarse en la misma instancia EC2). Los campos `usuarioSolicitante*` que reciben vienen ya resueltos por el BFF a partir del JWT, nunca directamente del cliente final.
 
 ## BFF - API pública (la que consumirá el frontend vía API Gateway)
@@ -143,10 +166,6 @@ Base: `http://localhost:8080`
 | GET | `/public/hola` | Endpoint sin autenticación, para verificar que el BFF responde |
 | GET | `/api/usuario` | Devuelve `oid`, `usuario`, `nombre` extraídos del JWT - útil para depurar claims |
 
-### Documentación interactiva (Swagger)
-
-Con el BFF corriendo: `http://localhost:8080/swagger-ui/index.html`. Botón **Authorize** para pegar el access token (sin el prefijo `Bearer`, Swagger lo agrega) y probar los endpoints protegidos directamente desde el navegador.
-
 ## Configuración de Entra ID (BFF)
 
 El BFF valida JWT reales emitidos por Microsoft Entra ID (app registrada: `api-mesatech-cloud`, con scope `access_mesatech` y App Roles `CLIENTE`/`OPERADOR`/`ADMINISTRADOR`).
@@ -175,7 +194,26 @@ Cada regla de `SecurityConfig` exige **ambas** condiciones a la vez (vía `Autho
 
 ### CORS
 
-El BFF expone su propio `CorsConfigurationSource` (mientras no exista API Gateway, que es donde debería vivir el CORS "real" en producción). El origen permitido es configurable sin tocar código vía `mesatech.cors.allowed-origins` / variable de entorno `CORS_ALLOWED_ORIGINS` (default: `http://localhost:5173`, el puerto fijo de Vite para el frontend).
+El CORS lo resuelve exclusivamente **AWS API Gateway** (orígenes, métodos y headers `authorization`/`content-type`). El Gateway responde el preflight `OPTIONS` sin llegar al BFF e ignora las cabeceras CORS que devuelva la integración, por lo que el BFF no configura CORS. El frontend debe consumir siempre la URL del Gateway, nunca `http://<ip-ec2>:8080` directo.
+
+## Manejo de errores
+
+Todos los servicios responden los errores con el mismo formato, sin exponer mensajes técnicos ni stack traces (el detalle queda solo en el log del servicio):
+
+```json
+{ "exito": false, "mensaje": "La solicitud solo puede resolverse si está EN_PROCESO.", "codigo": "ERR-103" }
+```
+
+Los códigos se definen en la clase `CodigosError` de cada servicio con el formato `"EXITO;MENSAJE;CODIGO"`. El BFF reenvía tal cual los errores de los microservicios que ya vienen en este formato.
+
+| Rango | Servicio | Códigos |
+|---|---|---|
+| ERR-000 a ERR-099 | BFF | 000 token inválido · 001 sesión expirada · 002 sin autenticar · 003 sin permisos (rol/scope) · 004 solicitud de otro usuario · 005 datos inválidos · 006 microservicio no disponible · 099 error interno |
+| ERR-100 a ERR-199 | ms-solicitudes | 100 solicitud no existe · 101 estado obligatorio · 102 estado no válido · 106 datos inválidos · 199 error interno · flujo de estados: 103, 104, 105, 107, 108, 109, 110 (ver *Regla de negocio - flujo de estados*) |
+| ERR-200 a ERR-299 | ms-catalogo | 200 categoría no existe · 201 prioridad no existe · 202 datos inválidos · 299 error interno |
+| ERR-900 a ERR-999 | Frontend | Respuestas sin este formato (401/403/404/timeout del API Gateway, sin conexión). Ver `mesatech-frontend/src/services/errores.js` |
+
+Nota: los 401 que emite el JWT Authorizer de API Gateway no llegan al BFF y no se pueden personalizar en una HTTP API; el frontend los traduce a `ERR-901`.
 
 ## Probar con Postman
 
@@ -193,19 +231,15 @@ El BFF requiere un JWT real de Entra ID. Configuración de OAuth 2.0 en Postman:
 ## Notas de diseño
 
 - **Sin validación JWT en los microservicios**: la autenticación/autorización se resuelve en API Gateway (JWT Authorizer, pendiente) y en el BFF (Spring Security OAuth2 Resource Server, implementado).
-- **CORS**: hoy vive en el BFF (ver sección anterior); en producción, con API Gateway desplegado, ese debería ser el único punto que el navegador (React) toque directamente.
+- **CORS**: vive solo en API Gateway, único punto que el navegador (React) toca directamente (ver sección anterior).
 - **Sin FK entre microservicios**: `categoriaId` y `prioridadId` en `Solicitud` son referencias simples (Long), no relaciones JPA, porque cada entidad vive en una base de datos distinta.
 - **Historial de estados**: registrado en tabla separada (`historial_estado`), consumido por el endpoint v2 del BFF.
 - **RestClient, no WebClient**: el BFF usa `RestClient` (sincrónico, sin WebFlux) para llamar a los microservicios - mantiene la app como un Spring MVC tradicional.
-- **Configuración externalizada**: todos los datos de conexión (BD, Entra ID, CORS) usan `${VARIABLE:default}`, listos para sobrescribirse con variables de entorno reales al desplegar en EC2/RDS, sin tocar código.
+- **Configuración externalizada**: las credenciales (BD, Entra ID) se leen de variables de entorno cargadas desde `.env` en la EC2 (ver *Variables de entorno*); no hay contraseñas versionadas.
 - **Validación de entrada**: los DTOs del BFF (`SolicitudRequest`, `CambioEstadoRequest`, `CategoriaRequest`, `PrioridadRequest`) usan Bean Validation (`@NotBlank`/`@NotNull`) y un `GlobalExceptionHandler` propio devuelve 400 con detalle por campo si falta algo, en vez de un 500 genérico. También reenvía tal cual el status/mensaje de error cuando el problema viene de un microservicio (ej. transición de estado inválida), para no perder el detalle real del error.
-- **Errores del microservicio se muestran "en crudo" al usuario final**: el mensaje de la excepción de negocio (ej. `"[SolicitudService.validarTransicion] No se puede pasar a RESUELTA."`) llega tal cual hasta la UI. Pendiente de limpiar (ver más abajo).
+- **Errores estandarizados**: el usuario recibe `{exito, mensaje, codigo}`; el detalle técnico queda solo en el log (ver *Manejo de errores*).
 
 ## Pendiente
 
-1. AWS API Gateway: HTTP API, rutas, JWT Authorizer, CORS, versionamiento a nivel de Gateway, integración hacia el BFF.
-2. Migrar persistencia de Postgres local a RDS.
-3. Desplegar BFF + ambos microservicios en EC2.
-4. Limpiar el prefijo `[Clase.metodo]` de los mensajes de excepción de negocio antes de que lleguen al frontend (hoy se ven mensajes técnicos en vez de texto amigable).
-5. Documentar sistemáticamente las pruebas mínimas obligatorias (sección 11 de la pauta) con evidencia/capturas.
-6. Diagrama breve de la arquitectura de la solución (entregable de la pauta, aún no creado).
+1. Ejecutar la colección `postman/MesaTech-EP1.postman_collection.json` contra el API Gateway y capturar la evidencia de las pruebas mínimas (sección 11 de la pauta).
+2. Diagrama breve de la arquitectura de la solución (entregable de la pauta).

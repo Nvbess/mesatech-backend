@@ -42,7 +42,7 @@ public class SolicitudBffController {
     }
 
     @GetMapping("/{id}/historial")
-    public List<Map<String, Object>> historial(@PathVariable Long id) {
-        return service.historial(id);
+    public List<Map<String, Object>> historial(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.historial(id, jwt);
     }
 }

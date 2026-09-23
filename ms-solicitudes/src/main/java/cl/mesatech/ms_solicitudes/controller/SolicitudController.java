@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
+import cl.mesatech.ms_solicitudes.exception.CodigosError;
+import cl.mesatech.ms_solicitudes.exception.MesaTechException;
 import org.springframework.web.bind.annotation.*;
 
 import cl.mesatech.ms_solicitudes.model.EstadoSolicitud;
@@ -39,14 +41,15 @@ public class SolicitudController {
     public Solicitud cambiarEstado(@PathVariable Long id, @RequestBody Map<String, String> body) {
         String estado = body.get("estado");
         if (estado == null || estado.isBlank()) {
-            throw new IllegalStateException("[SolicitudController.cambiarEstado] El campo 'estado' es obligatorio.");
+            throw new MesaTechException(HttpStatus.BAD_REQUEST, CodigosError.ESTADOOBLIGATORIO);
         }
 
         EstadoSolicitud nuevoEstado;
         try {
             nuevoEstado = EstadoSolicitud.valueOf(estado);
         } catch (IllegalArgumentException ex) {
-            throw new IllegalStateException("[SolicitudController.cambiarEstado] Estado inválido: " + estado);
+            throw new MesaTechException(HttpStatus.BAD_REQUEST, CodigosError.ESTADONOVALIDO,
+                    "[SolicitudController.cambiarEstado] Estado inválido: " + estado);
         }
 
         return solicitudService.cambiarEstado(id, nuevoEstado);

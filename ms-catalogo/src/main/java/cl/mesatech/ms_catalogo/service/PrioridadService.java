@@ -2,6 +2,9 @@ package cl.mesatech.ms_catalogo.service;
 
 import java.util.List;
 
+import cl.mesatech.ms_catalogo.exception.CodigosError;
+import cl.mesatech.ms_catalogo.exception.MesaTechException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import cl.mesatech.ms_catalogo.model.Prioridad;
@@ -23,7 +26,7 @@ public class PrioridadService {
     }
 
     public Prioridad actualizar(Long id, Prioridad datos) {
-        Prioridad prioridadExistente = prioridadRepository.findById(id).orElseThrow(() -> new RuntimeException("[PrioridadService.actualizar] Prioridad no encontrada con id: " + id));
+        Prioridad prioridadExistente = prioridadRepository.findById(id).orElseThrow(() -> new MesaTechException(HttpStatus.NOT_FOUND, CodigosError.PRIORIDADNOENCONTRADA, "[PrioridadService.actualizar] Prioridad no encontrada con id: " + id));
 
         prioridadExistente.setNombre(datos.getNombre());
         prioridadExistente.setNivel(datos.getNivel());
@@ -33,7 +36,7 @@ public class PrioridadService {
     }
 
     public void eliminar(Long id) {
-        Prioridad prioridadExistente = prioridadRepository.findById(id).orElseThrow(() -> new RuntimeException("[PrioridadService.eliminar] Prioridad no encontrada con id: " + id));
+        Prioridad prioridadExistente = prioridadRepository.findById(id).orElseThrow(() -> new MesaTechException(HttpStatus.NOT_FOUND, CodigosError.PRIORIDADNOENCONTRADA, "[PrioridadService.eliminar] Prioridad no encontrada con id: " + id));
         prioridadRepository.delete(prioridadExistente);
     }
 }
