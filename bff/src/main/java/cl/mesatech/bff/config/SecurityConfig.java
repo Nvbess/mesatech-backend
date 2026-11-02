@@ -42,6 +42,7 @@ public class SecurityConfig {
             // V1
             .requestMatchers(HttpMethod.POST, "/v1/solicitudes").access(conScope("CLIENTE", "OPERADOR", "ADMINISTRADOR"))
             .requestMatchers(HttpMethod.GET, "/v1/solicitudes/mias").access(conScope("CLIENTE", "OPERADOR", "ADMINISTRADOR"))
+            .requestMatchers(HttpMethod.GET, "/v1/solicitudes/categorias").access(conScope("CLIENTE", "OPERADOR", "ADMINISTRADOR"))
             .requestMatchers(HttpMethod.GET, "/v1/solicitudes/{id}/historial").access(conScope("CLIENTE", "OPERADOR", "ADMINISTRADOR"))
             .requestMatchers(HttpMethod.GET, "/v1/solicitudes").access(conScope("OPERADOR", "ADMINISTRADOR"))
             .requestMatchers(HttpMethod.PATCH, "/v1/solicitudes/*/estado").access(conScope("OPERADOR", "ADMINISTRADOR"))

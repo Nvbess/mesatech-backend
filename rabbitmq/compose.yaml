@@ -1,0 +1,24 @@
+# RabbitMQ de MesaTech Cloud (EC2 C). Mismo archivo para local y AWS.
+# Credenciales en .env (no versionado). Ver .env.example.
+services:
+  rabbitmq:
+    image: rabbitmq:4.1.4-management   # imagen oficial, tag explícito con interfaz de administración
+    container_name: rabbitmq
+    hostname: mesatech-rabbit          # estable: RabbitMQ guarda sus datos por nombre de nodo
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_ADMIN_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_ADMIN_PASS}
+    ports:
+      - "5672:5672"     # AMQP (microservicios)
+      - "15672:15672"   # Management UI (solo IP administrativa /32 en AWS)
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq   # persiste vhost, colas y mensajes persistentes
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  rabbitmq_data:

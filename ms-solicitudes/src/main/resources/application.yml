@@ -6,7 +6,7 @@ spring:
     name: ms-solicitudes
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/mesatech_solicitudes}
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/mesatech_solicitudes}
     username: ${DB_USER:mesatech}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
@@ -19,3 +19,26 @@ spring:
     properties:
       hibernate:
         "[format_sql]": true
+
+  # RabbitMQ (EC2 C). Credenciales solo por variables de entorno.
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:solicitudes_cons}
+    password: ${RABBIT_PASSWORD:}
+    virtual-host: ${RABBIT_VHOST:mesatech}
+    connection-timeout: 5s
+    listener:
+      simple:
+        # Un mensaje a la vez
+        concurrency: 1
+        max-concurrency: 1
+        prefetch: 1
+        # Ack después de que el listener termina de guardar
+        acknowledge-mode: auto
+        # Reencolar ante errores de procesamiento
+        default-requeue-rejected: true
+
+app:
+  rabbitmq:
+    queue: solicitudes.catalogo.queue

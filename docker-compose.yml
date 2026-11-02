@@ -43,6 +43,14 @@ services:
       DB_URL: jdbc:postgresql://postgres-catalogo:5432/mesatech_catalogo
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
+      # RabbitMQ corre aparte (rabbitmq/compose.yaml), simulando la EC2 C
+      RABBIT_HOST: host.docker.internal
+      RABBIT_USER: catalogo_pub
+      RABBIT_PASSWORD: ${CATALOGO_PUB_PASS}
+    ports:
+      - "8082:8082"   # solo para pruebas locales sin JWT
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres-catalogo:
         condition: service_healthy
@@ -56,6 +64,13 @@ services:
       DB_URL: jdbc:postgresql://postgres-solicitudes:5432/mesatech_solicitudes
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
+      RABBIT_HOST: host.docker.internal
+      RABBIT_USER: solicitudes_cons
+      RABBIT_PASSWORD: ${SOLICITUDES_CONS_PASS}
+    ports:
+      - "8081:8081"   # solo para pruebas locales sin JWT
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres-solicitudes:
         condition: service_healthy

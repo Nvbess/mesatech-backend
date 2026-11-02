@@ -30,6 +30,12 @@ public class SolicitudBffController {
         return service.listarMias(jwt);
     }
 
+    // Categorías ya recibidas por ms-solicitudes vía RabbitMQ (copia local)
+    @GetMapping("/categorias")
+    public List<Map<String, Object>> categoriasDisponibles() {
+        return service.categoriasDisponibles();
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> crear(@Valid @RequestBody SolicitudRequest request, @AuthenticationPrincipal Jwt jwt) {

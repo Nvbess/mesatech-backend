@@ -22,6 +22,7 @@ public class SolicitudService {
     
     private final SolicitudRepository solicitudRepository;
     private final HistorialRepository historialRepository;
+    private final CategoriaLocalService categoriaLocalService;
 
     private static final List<EstadoSolicitud> FLUJO_NORMAL = List.of(
             EstadoSolicitud.CREADA,
@@ -40,6 +41,11 @@ public class SolicitudService {
     }
 
     public Solicitud crear(Solicitud solicitud) {
+        if (!categoriaLocalService.existe(solicitud.getCategoriaId())) {
+            throw new MesaTechException(HttpStatus.BAD_REQUEST, CodigosError.CATEGORIANODISPONIBLE,
+                    "[SolicitudService.crear] Categoría no disponible localmente: " + solicitud.getCategoriaId());
+        }
+
         LocalDateTime ahora = LocalDateTime.now();
         solicitud.setEstado(EstadoSolicitud.CREADA);
         solicitud.setFechaCreacion(ahora);

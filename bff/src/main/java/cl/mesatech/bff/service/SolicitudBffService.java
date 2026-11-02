@@ -42,6 +42,13 @@ public class SolicitudBffService {
                 .body(LISTA_MAPS);
     }
 
+    public List<Map<String, Object>> categoriasDisponibles() {
+        return solicitudesClient.get()
+                .uri("/api/categorias-locales")
+                .retrieve()
+                .body(LISTA_MAPS);
+    }
+
     public Map<String, Object> crear(SolicitudRequest request, Jwt jwt) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("titulo", request.titulo());

@@ -10,6 +10,7 @@ public final class CodigosError {
     public static final String ESTADOOBLIGATORIO     = "FALSE;Debe indicar el nuevo estado de la solicitud.;ERR-101";
     public static final String ESTADONOVALIDO        = "FALSE;El estado indicado no es válido.;ERR-102";
     public static final String DATOSINVALIDOS        = "FALSE;Los datos de la solicitud no son válidos.;ERR-106";
+    public static final String CATEGORIANODISPONIBLE = "FALSE;La categoría aún no está disponible en Solicitudes.;ERR-111";
 
     // Flujo de estados: CREADA -> ASIGNADA -> EN_PROCESO -> RESUELTA -> CERRADA (+ CANCELADA)
     public static final String RESOLVERSINPROCESO    = "FALSE;La solicitud solo puede resolverse si está EN_PROCESO.;ERR-103";
