@@ -5,6 +5,16 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import cl.mesatech.ms_solicitudes.client.CatalogoClient;
+import cl.mesatech.ms_solicitudes.dto.event.EstadoCambiadoEvent;
+import cl.mesatech.ms_solicitudes.dto.event.SolicitudCreadaEvent;
+import cl.mesatech.ms_solicitudes.kafka.EventoProducer;
+import cl.mesatech.ms_solicitudes.kafka.KafkaTopicos;
 
 import cl.mesatech.ms_solicitudes.exception.CodigosError;
 import cl.mesatech.ms_solicitudes.exception.MesaTechException;
@@ -23,6 +33,8 @@ public class SolicitudService {
     private final SolicitudRepository solicitudRepository;
     private final HistorialRepository historialRepository;
     private final CategoriaLocalService categoriaLocalService;
+    private final CatalogoClient catalogoClient;
+    private final EventoProducer eventoProducer;
 
     private static final List<EstadoSolicitud> FLUJO_NORMAL = List.of(
             EstadoSolicitud.CREADA,
@@ -40,20 +52,33 @@ public class SolicitudService {
         return solicitudRepository.findByUsuarioSolicitante(usuario);
     }
 
+    @Transactional
     public Solicitud crear(Solicitud solicitud) {
         if (!categoriaLocalService.existe(solicitud.getCategoriaId())) {
             throw new MesaTechException(HttpStatus.BAD_REQUEST, CodigosError.CATEGORIANODISPONIBLE,
                     "[SolicitudService.crear] Categoría no disponible localmente: " + solicitud.getCategoriaId());
         }
 
+        CatalogoClient.PrioridadCatalogo prioridad = catalogoClient.obtenerPrioridad(solicitud.getPrioridadId());
+
         LocalDateTime ahora = LocalDateTime.now();
         solicitud.setEstado(EstadoSolicitud.CREADA);
         solicitud.setFechaCreacion(ahora);
         solicitud.setFechaActualizacion(ahora);
 
-        return solicitudRepository.save(solicitud);
+        Solicitud guardada = solicitudRepository.save(solicitud);
+
+        // Evento Kafka originado por la operación real; key = solicitudId. Se envía tras el commit.
+        SolicitudCreadaEvent evento = new SolicitudCreadaEvent(
+                UUID.randomUUID().toString(), SolicitudCreadaEvent.TIPO, Instant.now(),
+                guardada.getId(), guardada.getCategoriaId(), prioridad.id(),
+                prioridad.nombre(), prioridad.nivel(), EstadoSolicitud.CREADA.name());
+        eventoProducer.publicarTrasCommit(KafkaTopicos.SOLICITUD_CREADA, String.valueOf(guardada.getId()),
+                evento.eventId(), evento);
+        return guardada;
     }
 
+    @Transactional
     public Solicitud cambiarEstado(Long id, EstadoSolicitud nuevoEstado) {
         Solicitud solicitud = obtenerPorId(id);
 
@@ -70,7 +95,14 @@ public class SolicitudService {
         solicitud.setEstado(nuevoEstado);
         solicitud.setFechaActualizacion(LocalDateTime.now());
 
-        return solicitudRepository.save(solicitud);
+        Solicitud guardada = solicitudRepository.save(solicitud);
+
+        EstadoCambiadoEvent evento = new EstadoCambiadoEvent(
+                UUID.randomUUID().toString(), EstadoCambiadoEvent.TIPO, Instant.now(),
+                id, estadoActual.name(), nuevoEstado.name());
+        eventoProducer.publicarTrasCommit(KafkaTopicos.SOLICITUD_ESTADO, String.valueOf(id),
+                evento.eventId(), evento);
+        return guardada;
     }
 
     public List<HistorialEstado> obtenerHistorial(Long solicitudId) {

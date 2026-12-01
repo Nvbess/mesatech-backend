@@ -1,0 +1,15 @@
+# EC2-Catalogo (Amazon Linux 2023). Publica 8082 (el SG solo lo abre a sg_bff y sg_solicitudes).
+# Uso: cd ~/mesatech-backend/deploy && docker compose -f compose.catalogo.yaml up -d --build
+services:
+  ms-catalogo:
+    build: ../ms-catalogo
+    image: mesatech-ms-catalogo:ep3
+    container_name: mesatech-catalogo
+    env_file: .env              # DB_*, RABBIT_*, KAFKA_BOOTSTRAP, KAFKA_CONCURRENCY
+    environment:
+      LOG_FILE: /var/log/mesatech/operacion.jsonl
+    volumes:
+      - /var/log/mesatech:/var/log/mesatech   # operacion.jsonl queda en el host
+    ports:
+      - "8082:8082"
+    restart: unless-stopped

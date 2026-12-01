@@ -34,6 +34,15 @@ class SolicitudServiceTest {
     @Mock
     private HistorialRepository historialRepository;
 
+    @Mock
+    private CategoriaLocalService categoriaLocalService;
+
+    @Mock
+    private cl.mesatech.ms_solicitudes.client.CatalogoClient catalogoClient;
+
+    @Mock
+    private cl.mesatech.ms_solicitudes.kafka.EventoProducer eventoProducer;
+
     @InjectMocks
     private SolicitudService solicitudService;
 
@@ -44,9 +53,19 @@ class SolicitudServiceTest {
 
     @Test
     void crearAsignaEstadoCreadaYFechas() {
-        when(solicitudRepository.save(any(Solicitud.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(categoriaLocalService.existe(5L)).thenReturn(true);
+        when(catalogoClient.obtenerPrioridad(2L))
+                .thenReturn(new cl.mesatech.ms_solicitudes.client.CatalogoClient.PrioridadCatalogo(2L, "Alta", 3, true));
+        when(solicitudRepository.save(any(Solicitud.class))).thenAnswer(inv -> {
+            Solicitud s = inv.getArgument(0);
+            s.setId(10L);
+            return s;
+        });
 
-        Solicitud creada = solicitudService.crear(Solicitud.builder().titulo("Impresora").build());
+        Solicitud creada = solicitudService.crear(Solicitud.builder().titulo("Impresora").categoriaId(5L).prioridadId(2L).build());
+
+        verify(eventoProducer).publicarTrasCommit(org.mockito.ArgumentMatchers.eq("mesatech.solicitud.creada"),
+                org.mockito.ArgumentMatchers.eq("10"), any(), any());
 
         assertThat(creada.getEstado()).isEqualTo(EstadoSolicitud.CREADA);
         assertThat(creada.getFechaCreacion()).isNotNull();

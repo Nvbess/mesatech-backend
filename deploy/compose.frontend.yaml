@@ -1,0 +1,13 @@
+# EC2-Frontend (Amazon Linux 2023). Nginx sirve el build de React en el puerto 80.
+# Requiere el repo del frontend en ~/mesatech-frontend ya compilado (dist/).
+# Uso: cd ~/mesatech-backend/deploy && docker compose -f compose.frontend.yaml up -d
+services:
+  frontend:
+    image: nginx:1.27-alpine
+    container_name: mesatech-frontend
+    volumes:
+      - ${FRONTEND_DIST:-/home/ec2-user/mesatech-frontend/dist}:/usr/share/nginx/html:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "80:80"
+    restart: unless-stopped

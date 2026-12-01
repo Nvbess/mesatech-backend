@@ -14,7 +14,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: ${SHOW_SQL:false}
     open-in-view: false
     properties:
       hibernate:
@@ -33,7 +33,40 @@ spring:
     template:
       mandatory: true
 
+  # Apache Kafka (EC2 Kafka). Valores como String JSON; el listener convierte al DTO tipado.
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 30000
+        request.timeout.ms: 10000
+        retry.backoff.ms: 1000
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        max.poll.records: ${KAFKA_MAX_POLL:50}
+    listener:
+      concurrency: ${KAFKA_CONCURRENCY:3}
+      ack-mode: record
+
+logging:
+  file:
+    name: ${LOG_FILE:logs/operacion.jsonl}
+  structured:
+    format:
+      file: ecs
+  level:
+    org.apache.kafka: WARN
+    org.springframework.kafka.listener.KafkaMessageListenerContainer: INFO
+
 app:
+  kafka:
+    reintentos: 3
+    espera-reintento-ms: 1000
   rabbitmq:
     exchange: catalogo.exchange
     routing-key: categoria.creada

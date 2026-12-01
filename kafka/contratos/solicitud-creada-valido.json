@@ -1,0 +1,11 @@
+{
+  "eventId": "6f1c2a10-4b7e-4d2a-9c11-0a1b2c3d4e01",
+  "tipo": "SOLICITUD_CREADA",
+  "ocurridoEn": "2026-11-30T14:00:00Z",
+  "solicitudId": 9001,
+  "categoriaId": 1,
+  "prioridadId": 1,
+  "prioridadNombre": "Alta",
+  "prioridadNivel": 3,
+  "estado": "CREADA"
+}

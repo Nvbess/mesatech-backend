@@ -1,0 +1,11 @@
+# EC2-BFF (Amazon Linux 2023). Construye la imagen desde el repo y publica 8080 para API Gateway.
+# Uso: cd ~/mesatech-backend/deploy && docker compose -f compose.bff.yaml up -d --build
+services:
+  bff:
+    build: ../bff
+    image: mesatech-bff:ep3
+    container_name: mesatech-bff
+    env_file: .env              # ENTRA_ISSUER_URI, ENTRA_AUDIENCE, MS_CATALOGO_URL, MS_SOLICITUDES_URL
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

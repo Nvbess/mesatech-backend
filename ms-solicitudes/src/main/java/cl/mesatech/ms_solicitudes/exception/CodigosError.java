@@ -11,6 +11,8 @@ public final class CodigosError {
     public static final String ESTADONOVALIDO        = "FALSE;El estado indicado no es válido.;ERR-102";
     public static final String DATOSINVALIDOS        = "FALSE;Los datos de la solicitud no son válidos.;ERR-106";
     public static final String CATEGORIANODISPONIBLE = "FALSE;La categoría aún no está disponible en Solicitudes.;ERR-111";
+    public static final String PRIORIDADNODISPONIBLE = "FALSE;La prioridad indicada no existe en el catálogo.;ERR-112";
+    public static final String CATALOGONODISPONIBLE  = "FALSE;El catálogo no está disponible, intente nuevamente.;ERR-113";
 
     // Flujo de estados: CREADA -> ASIGNADA -> EN_PROCESO -> RESUELTA -> CERRADA (+ CANCELADA)
     public static final String RESOLVERSINPROCESO    = "FALSE;La solicitud solo puede resolverse si está EN_PROCESO.;ERR-103";
